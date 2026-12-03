@@ -16,11 +16,20 @@ def extract_text_from_pdf(pdf_file):
 
 def analyze_schematic(text):
     """Send schematic text to Groq and get potential issues"""
+    text = " ".join(text.split())   # collapse extra spaces/newlines
+    text = text[:12000]             # stay under free-tier token limit
     chat_completion = client.chat.completions.create(
         messages=[
             {
                 "role": "system",
-                "content": "You are an expert electrical engineer specializing in control panels and NEC/NFPA codes."
+                "content": "You are a controls engineer reviewing an industrial control panel "
+                "(UL 508A, NEC Article 409). Only cite code sections you are confident apply. "
+                "'Class 1 control circuit' refers to NEC Article 725 wiring, not hazardous locations. "
+                "Do not sign as a PE. The input is text extracted from a PDF; drawings are not visible, "
+                "so do not report missing diagrams. Be concise: list at most 5 items per section.Always check for: "
+                "SCCR marking, disconnecting means, grounding/bonding, and nameplate data. Do not cite GFCI (210.8) "
+                "for control panels. Wire color codes like BU/WH are not undefined symbols. "
+                "Cite UL 508A by topic only, not clause numbers."
             },
             {
                 "role": "user",
@@ -36,7 +45,7 @@ Schematic content:
 Provide a clear structured report of findings."""
             }
         ],
-        model="llama-3.3-70b-versatile",
+        model="openai/gpt-oss-120b",
     )
     return chat_completion.choices[0].message.content
 
@@ -58,3 +67,4 @@ if uploaded_file is not None:
         
         st.subheader("📋 Analysis Report")
         st.write(result)
+        st.caption("⚠️ AI-generated first-pass review. Code citations must be verified by a qualified engineer.")
